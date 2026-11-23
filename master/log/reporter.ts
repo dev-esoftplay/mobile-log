@@ -1,3 +1,5 @@
+//noPage
+
 import { LibCurl } from 'esoftplay/cache/lib/curl/import';
 import { LibObject } from 'esoftplay/cache/lib/object/import';
 import { LibProgress } from 'esoftplay/cache/lib/progress/import';
