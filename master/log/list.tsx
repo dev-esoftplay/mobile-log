@@ -16,8 +16,7 @@ import esp from 'esoftplay/esp';
 import useSafeState from 'esoftplay/state';
 import Constants from 'expo-constants';
 import React from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
-
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 export interface LogListArgs {
 
@@ -25,155 +24,138 @@ export interface LogListArgs {
 export interface LogListProps {
   onClose: () => void
 }
+
+const Action = ({ icon, label, color = '#000000', onPress }: any) => (
+  <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+    <LibIcon name={icon} size={22} color={color} />
+    <Text allowFontScaling={false} numberOfLines={1} style={[styles.actionText, { color }]}>{label}</Text>
+  </Pressable>
+)
+
 export default function m(props: LogListProps): any {
   const urlList = LogStateProperty.state().get()
   const user = UserClass.state().useSelector((s: any) => s)
   const urlData = urlList?.reduce?.((r: any, a: any) => {
     r[Object.keys(a)[0]] = [...r[Object.keys(a)[0]] || [], a]
     return r
-  }, {});
+  }, {}) || {};
+  const urls = Object.keys(urlData)
   const [enableLog, setEnableLog] = LogStateProperty.enableLog().useState()
   const token = LogTokenProperty.state().useSelector(s => s)
   const [counter, setCounter] = useSafeState(0)
 
-  // useEffect(() => {
-  //   LogTokenProperty.buildToken([
-  //     user?.id || 0,
-  //     user?.member_id || 0,
-  //     user?.merchant_id || 0,
-  //     LibUtils?.getInstallationID(),
-  //     user?.mitra_id || 0,
-  //     user?.dc_id || 0,
-  //   ])
-  // }, [])
-
-  function sendToken() {
-    // token += "|" + dt.id || 0
-    // token += "|" + dt.member_id || 0
-    // token += "|" + dt.merchant_id || 0
-    // token += "|" + LibUtils?.getInstallationID()
-    // token += "|" + dt.mitra_id || 0
-    // token += "|" + dt.dc_id || 0
-    const _token = token.split('|').map((x: any) => isNaN(x) ? `"${x}"` : Number(x))
-    let msg = [
-      'slug: ' + '#' + esp?.appjson()?.expo?.slug,
-      'domain: ' + esp.config().url.replace(/^https?:\/\//, ''),
-      'username:' + (user.username).split('@')[0].replace(/\./g, '_'),
-      '\n',
-      `bun import.js 'token:::` + (user.username).split(`@`)[0].replace(/\./g, `_`) + `~~~[` + _token + `]'`,
-    ].join('\n')
-    let post = {
-      text: msg,
+  function sendTelegram(lines: string[]) {
+    const post = {
+      text: lines.join('\n'),
       chat_id: '-610603314',
       disable_web_page_preview: true
     }
     LibProgress.show()
     new LibCurl().custom(`https://api.telegram.org/bot${esp.getRecoveryBot()}/sendMessage`, post, () => LibProgress.hide())
+  }
+
+  const header = () => [
+    'slug: ' + '#' + esp?.appjson()?.expo?.slug,
+    'domain: ' + esp.config().url.replace(/^https?:\/\//, ''),
+  ]
+  const username = () => (user.username).split('@')[0].replace(/\./g, '_')
+
+  function sendToken() {
+    const _token = token.split('|').map((x: any) => isNaN(x) ? `"${x}"` : Number(x))
+    sendTelegram([
+      ...header(),
+      'username:' + username(),
+      '\n',
+      `bun import.js 'token:::` + username() + `~~~[` + _token + `]'`,
+    ])
   }
 
   async function sendInstallationId() {
     const installationId = await LibUtils.getInstallationID()
-    let msg = [
-      'slug: ' + '#' + esp?.appjson()?.expo?.slug,
-      'domain: ' + esp.config().url.replace(/^https?:\/\//, ''),
-      'username: ' + (user.username).split('@')[0].replace(/\./g, '_'),
+    sendTelegram([
+      ...header(),
+      'username: ' + username(),
       'device: ' + Platform.OS + ' | ' + Constants.deviceName,
       'installation_id: ' + installationId,
-    ].join('\n')
-    let post = {
-      text: msg,
-      chat_id: '-610603314',
-      disable_web_page_preview: true
-    }
-    LibProgress.show()
-    new LibCurl().custom(`https://api.telegram.org/bot${esp.getRecoveryBot()}/sendMessage`, post, () => LibProgress.hide())
+    ])
   }
 
   function removeLogItem(item: any) {
-    function remove() {
-      const indexOfAll = (arr: any, val: any) => arr.reduce((acc: any, el: any, i: any) => (el === val ? [...acc, i] : acc), []);
-      const arrayUrl = urlList.map((t: any) => Object.keys(t)?.[0])
-      const allIndexToRemove = indexOfAll(arrayUrl, item)
-      const indexSet = new Set(allIndexToRemove);
-      const arrayWithValuesRemoved = urlList.filter((value: any, i: number) => !indexSet.has(i));
-      LogStateProperty.state().set(arrayWithValuesRemoved)
-    }
-
     LibDialog.warningConfirm('Hapus?', "Hapus Log " + item + " ?", 'Hapus', () => {
-      remove()
+      LogStateProperty.state().set(urlList.filter((t: any) => Object.keys(t)?.[0] !== item))
       setCounter(counter + 1)
     }, 'Batal', () => { })
   }
 
-  function renderItems(item: any, i: number) {
-    return (
-      <LogItem2 item={item} key={i} urlData={urlData} index={i} onClose={props.onClose} onRemoveItem={() => { removeLogItem(item) }} />
-    )
+  function open(route: string) {
+    props?.onClose?.()
+    LibNavigation.navigate(route)
+  }
+
+  function clearAll() {
+    props?.onClose?.()
+    if (urlList?.length > 0) {
+      LibDialog.warningConfirm('Hapus?', 'Hapus List Log?', 'Hapus', () => {
+        LogStateProperty.state().reset()
+        setCounter(counter + 1)
+      }, 'Batal', () => { })
+    }
   }
 
   return (
-    <View style={{ backgroundColor: "white", height: '100%' }}>
-      <View style={{ padding: 10, paddingTop: LibStyle.STATUSBAR_HEIGHT, backgroundColor: 'white', marginBottom: 2, ...LibStyle.elevation(2) }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Pressable onPress={() => LibNavigation.back()} style={{ flexDirection: 'row', alignItems: 'center' }} >
-            <LibIcon.SimpleLineIcons name='arrow-down' size={16} />
-            <Text style={{ marginLeft: 10 }}>{'API DEBUGGER : '}</Text>
+    <View style={styles.screen}>
+      <View style={[styles.header, { paddingTop: LibStyle.STATUSBAR_HEIGHT }]}>
+        <View style={styles.titleBar}>
+          <Pressable accessibilityLabel="Close" onPress={() => LibNavigation.back()} style={styles.close}>
+            <LibIcon name="chevron-down" size={26} color="#000000" />
+            <View style={{ flex: 1, marginLeft: 10 }}>
+              <Text style={styles.title}>API debugger</Text>
+              <Text style={styles.subtitle}>{urls.length} endpoints, {urlList?.length || 0} requests</Text>
+            </View>
           </Pressable>
-          <Pressable style={{ marginRight: 10, padding: 10, paddingRight: 30 }} hitSlop={10} onPress={() => setEnableLog(!enableLog)} >
-            <Text style={{ fontWeight: "bold", color: enableLog ? '#2CB159' : '#E63A3A' }} >{enableLog ? "ON" : "OFF"}</Text>
+          <Pressable accessibilityRole="switch" accessibilityState={{ checked: !!enableLog }} hitSlop={10} onPress={() => setEnableLog(!enableLog)} style={[styles.toggle, { borderColor: enableLog ? '#4ec97a' : '#f07070' }]}>
+            <View style={[styles.dot, { backgroundColor: enableLog ? '#4ec97a' : '#f07070' }]} />
+            <Text style={[styles.toggleText, { color: enableLog ? '#4ec97a' : '#f07070' }]}>{enableLog ? 'Logging on' : 'Logging off'}</Text>
           </Pressable>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, marginHorizontal: 5 }}>
-          {
-            user?.id &&
-            <Pressable style={{ alignItems: 'center', justifyContent: 'center' }} onPress={() => {
-              LibDialog.confirm("Konfirmasi ?", "Kirim User Token?", "KIRIM", () => sendToken(), "BATAL", () => { })
-            }} >
-              <LibIcon name="account-outline" size={28} color='#004085' />
-            </Pressable>
-          }
-          {
-            user?.id &&
-            <Pressable style={{ alignItems: 'center', justifyContent: 'center' }} onPress={() => {
-              LibDialog.confirm("Konfirmasi ?", "Kirim Installation ID?", "KIRIM", () => sendInstallationId(), "BATAL", () => { })
-            }} >
-              <LibIcon name="cellphone-information" size={24} color='#004085' />
-            </Pressable>
-          }
-          <Pressable onPress={() => {
-            props?.onClose?.()
-            LibNavigation.navigate('log/feature')
-          }} style={{ alignItems: 'center', justifyContent: 'center' }} >
-            <LibIcon name="bug-outline" size={28} color='#004085' />
-          </Pressable>
-          <Pressable onPress={() => {
-            props?.onClose?.()
-            LibNavigation.navigate('log/attack_history')
-          }} style={{ alignItems: 'center', justifyContent: 'center' }} >
-            <LibIcon name="format-list-bulleted" size={28} color='#004085' />
-          </Pressable>
-          <Pressable onPress={() => {
-            props?.onClose?.()
-            if (urlList.length > 0) {
-              LibDialog.warningConfirm('Hapus?', 'Hapus List Log?', 'Hapus', () => {
-                LogStateProperty.state().reset()
-                setCounter(counter + 1)
-              }, 'Batal', () => { })
-            }
-          }} style={{ alignItems: 'center', justifyContent: 'center' }} >
-            <LibIcon name="delete" size={28} color='#E63A3A' />
-          </Pressable>
+        <View style={styles.actions}>
+          {!!user?.id && <Action icon="account-outline" label="Token" onPress={() => LibDialog.confirm("Konfirmasi ?", "Kirim User Token?", "KIRIM", () => sendToken(), "BATAL", () => { })} />}
+          {!!user?.id && <Action icon="cellphone-information" label="Install ID" onPress={() => LibDialog.confirm("Konfirmasi ?", "Kirim Installation ID?", "KIRIM", () => sendInstallationId(), "BATAL", () => { })} />}
+          <Action icon="bug-outline" label="Features" onPress={() => open('log/feature')} />
+          <Action icon="format-list-bulleted" label="History" onPress={() => open('log/attack_history')} />
+          <Action icon="delete" label="Clear all" color="#f07070" onPress={clearAll} />
         </View>
       </View>
-      <LibList
-        extraData={urlList}
-        staticHeight={50}
-        onRefresh={() => {
-          setCounter(counter + 1)
-        }}
-        data={Object.keys(urlData)}
-        renderItem={renderItems}
-      />
+      {urls.length === 0 ?
+        <Text style={styles.empty}>{enableLog ? 'No requests yet. Use the app and they will show up here.' : 'Logging is off. Turn it on to record requests.'}</Text>
+        :
+        <LibList
+          extraData={urlList}
+          staticHeight={60}
+          onRefresh={() => setCounter(counter + 1)}
+          data={urls}
+          renderItem={(item: any, i: number) => (
+            <LogItem2 item={item} key={item} urlData={urlData} index={i} onClose={props.onClose} onRemoveItem={() => removeLogItem(item)} />
+          )}
+        />
+      }
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  screen: { backgroundColor: 'white', height: '100%' },
+  header: { backgroundColor: 'white', borderBottomWidth: 1, borderBottomColor: '#e6e6e6', paddingHorizontal: 8, paddingBottom: 8 },
+  titleBar: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingRight: 8 },
+  close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', flexDirection: "row", flex: 1 },
+  title: { color: '#000000', fontSize: 17, fontWeight: '700' },
+  subtitle: { color: '#9a9a9a', fontSize: 12 },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 16, paddingHorizontal: 10, height: 32 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  toggleText: { fontSize: 12, fontWeight: '700' },
+  actions: { flexDirection: 'row', gap: 6 },
+  action: { flex: 1, minHeight: 52, borderRadius: 10, backgroundColor: '#f1f1f1', alignItems: 'center', justifyContent: 'center', gap: 2 },
+  actionText: { fontSize: 11 },
+  pressed: { opacity: 0.6 },
+  empty: { color: '#9a9a9a', textAlign: 'center', padding: 32, lineHeight: 20 }
+})

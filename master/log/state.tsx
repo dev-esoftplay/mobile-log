@@ -30,6 +30,7 @@ export function enableLog(): useGlobalReturn<any> {
 }
 
 export const stateResponseTime = useGlobalState<{ start: number; end: number }>({ start: 0, end: 0 }, { loadOnInit: true })
+export const stateHttpHeader = useGlobalState<any>(undefined, { listener: (d) => console.log({ listener: d }) })
 
 function doRepairUrl(url: string) {
   // let repaired = url.split('/')
@@ -90,7 +91,7 @@ function formatDuration(diffMs: number) {
 //esp.modProp("log/state").stateResponseTime.set({ start: Date.now(), end: 0 })
 
 export function doLogCurl(uri: string, url: string, post: any, isSecure: boolean, response: any, module?: string) {
-  LogReporter?.addLog?.(url + uri, post, response)
+  LogReporter?.addLog?.(url + uri, post, response, stateHttpHeader.get(), module)
   const logEnable = enableLog().get()
   if (!!esp.config('log')?.enable && logEnable) {
     if (stateResponseTime.get().start != 0) {
@@ -138,9 +139,11 @@ export function doLogCurl(uri: string, url: string, post: any, isSecure: boolean
           post: postNew,
           response: response,
           size: formatSizeUnits(responseSize),
-          response_time: formatDuration(diff)
+          response_time: formatDuration(diff),
+          http_header: stateHttpHeader.get()
         }
       }
+
       let dt = LibObject.unshift(allData, data)()
       /* start record feature */
       if (!!LogFeature_recordProperty.recordState.get()) {

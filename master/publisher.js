@@ -78,16 +78,16 @@ if (fs.existsSync("./package.json")) {
   shell("npm pack", { stdio: ['inherit', 'inherit', 'inherit'] })
   shell("mv -f ./esoftplay-log-" + nextVersion + ".tgz " + masterPath + "/esoftplay-log.tgz")
 
-  /* git push on mobile-master */
-  try {
-    const opt = { cwd: masterPath, stdio: ['inherit', 'inherit', 'inherit'] }
-    shell("git add .", opt)
-    shell('git commit -m "publish ' + moduleName + ' v' + nextVersion + '"', opt)
-    shell("git push", opt)
-    console.log("\nGit push success: " + masterPath + "\n")
-  } catch (e) {
-    console.error("\nGit push failed: " + e.message + "\n")
-  }
+  // /* git push on mobile-master */
+  // try {
+  //   const opt = { cwd: masterPath, stdio: ['inherit', 'inherit', 'inherit'] }
+  //   shell("git add .", opt)
+  //   shell('git commit -m "publish ' + moduleName + ' v' + nextVersion + '"', opt)
+  //   shell("git push", opt)
+  //   console.log("\nGit push success: " + masterPath + "\n")
+  // } catch (e) {
+  //   console.error("\nGit push failed: " + e.message + "\n")
+  // }
 
   console.log("\nbun add " + masterPath + "/esoftplay-log.tgz && bun install\n")
 

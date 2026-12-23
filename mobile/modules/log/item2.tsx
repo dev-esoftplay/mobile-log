@@ -4,8 +4,7 @@ import { LibIcon } from 'esoftplay/cache/lib/icon/import';
 import { LibNavigation } from 'esoftplay/cache/lib/navigation/import';
 
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
-
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 export interface LogItem2Args {
 
@@ -18,26 +17,33 @@ export interface LogItem2Props {
   from?: string
 }
 export default function m(props: LogItem2Props): any {
-  const urlData = props?.urlData
-  const item = props?.item
+  const { urlData, item, index, from } = props
+  const count = urlData?.[item]?.length || 0
 
   return (
-    <View style={{ marginHorizontal: 10, borderBottomWidth: 1, borderBottomColor: '#e6e6e6' }}>
-      <Pressable
-        onPress={() => {
-          LibNavigation.navigate('log/list_detail', { data: urlData, url: item, index: props?.index })
-        }}
-        style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10 }}>
-        <Text style={{ flex: 1, fontSize: 16 }}>{item}</Text>
-        <View style={{ backgroundColor: 'orange', minWidth: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontSize: 10, color: 'white' }}>{Object?.values?.(urlData[item])?.length}</Text>
-        </View>
-        {
-          props?.from != 'url_list' &&
-          <Pressable onPress={() => props?.onRemoveItem?.()} style={{ marginLeft: 5, padding: 5 }} >
-            <LibIcon name="delete" color='#6e6e6e' />
+    <Pressable
+      onPress={() => LibNavigation.navigate('log/list_detail', { data: urlData, url: item, index })}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+      <Text numberOfLines={2} style={styles.url}>{item}</Text>
+      <View style={styles.badge}>
+        <Text allowFontScaling={false} style={styles.badgeText}>{count}</Text>
+      </View>
+      {
+        from != 'url_list' ?
+          <Pressable accessibilityLabel={`Delete log ${item}`} onPress={() => props.onRemoveItem?.()} style={styles.remove}>
+            <LibIcon name="delete" size={20} color='#8c8c8c' />
           </Pressable>
-        }
-      </Pressable>
-    </View>)
+          : <View style={{ width: 12 }} />
+      }
+    </Pressable>
+  )
 }
+
+const styles = StyleSheet.create({
+  row: { height: 60, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 4, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#e6e6e6' },
+  pressed: { backgroundColor: 'white' },
+  url: { flex: 1, marginRight: 10, color: '#000000', fontSize: 14, lineHeight: 20, fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace' },
+  badge: { minWidth: 28, height: 22, paddingHorizontal: 8, borderRadius: 11, backgroundColor: 'orange', alignItems: 'center', justifyContent: 'center' },
+  badgeText: { fontSize: 11, fontWeight: '700', color: '#ffd700' },
+  remove: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }
+})
