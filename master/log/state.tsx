@@ -30,7 +30,7 @@ export function enableLog(): useGlobalReturn<any> {
 }
 
 export const stateResponseTime = useGlobalState<{ start: number; end: number }>({ start: 0, end: 0 }, { loadOnInit: true })
-export const stateHttpHeader = useGlobalState<any>(undefined, { listener: (d) => console.log({ listener: d }) })
+export const stateHttpHeader = useGlobalState<any>(undefined)
 
 function doRepairUrl(url: string) {
   // let repaired = url.split('/')
