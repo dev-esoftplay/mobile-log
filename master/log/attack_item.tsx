@@ -1,4 +1,5 @@
 // withHooks
+// noPage
 import { LibIcon } from 'esoftplay/cache/lib/icon/import';
 import { LibNavigation } from 'esoftplay/cache/lib/navigation/import';
 import { LibToastProperty } from 'esoftplay/cache/lib/toast/import';
@@ -26,9 +27,32 @@ export interface LogAttack_itemProps {
   filtered: any,
   color: string
 }
+
+const mono = { fontSize: 12, lineHeight: 17, fontFamily: 'monospace' } as const
+
+const PayloadRow = ({ name, value }: { name: string, value: any }) => (
+  <View style={{ flexDirection: 'row', gap: 8 }}>
+    <Text style={[mono, { color: '#64748B' }]}>{name}</Text>
+    <Text style={[mono, { flex: 1, color: '#15803D' }]} numberOfLines={2}>{String(value)}</Text>
+  </View>
+)
+
+const PayloadSection = ({ title, params }: { title: string, params: any }) => {
+  const keys = Object.keys(params ?? {})
+  if (keys.length === 0) return null
+  return (
+    <View style={{ marginTop: 6 }}>
+      <Text style={[mono, { color: '#94A3B8', marginBottom: 4 }]}>{title}</Text>
+      <View style={{ gap: 2 }}>
+        {keys.map((k) => <PayloadRow key={k} name={k} value={params[k]} />)}
+      </View>
+    </View>
+  )
+}
+
 export default function m(props: LogAttack_itemProps): any {
-  const get = props?.get
-  const post = props?.post
+  const get = props?.get ?? {}
+  const post = props?.post ?? {}
   const response = {
     ok: props.ok,
     message: props.message,
@@ -40,82 +64,57 @@ export default function m(props: LogAttack_itemProps): any {
     [props.url]: {
       'url': props.url,
       'uri': props.uri,
-      'GET': {
-        ...get
-      },
-      'POST': {
-        ...post
-      },
+      'GET': { ...get },
+      'POST': { ...post },
       'RESPONSE': response
     }
   }
 
-  function Items(prop: any) {
-    return (
-      <View style={{ flexDirection: 'row' }}>
-        <Text style={{ fontSize: 12, flex: 2, color: '#f33775', fontFamily: 'mono' }}>{prop?.index}</Text>
-        <Text style={{ fontSize: 12 }}>{'='}</Text>
-        <Text style={{ fontSize: 12, flex: 6, color: '#3f9822', fontFamily: 'mono' }}> {prop?.value}</Text>
-      </View>
-    )
-  }
-
-  function renderGet(k: any, i: number) {
-    return (
-      <Items key={i} index={k} value={get[k]} />
-    )
-  }
-
-  function renderPost(k: any, i: number) {
-    return (
-      <Items key={i} index={k} value={post[k]} />
-    )
+  function copyPayload() {
+    LibUtils.copyToClipboard(JSON.stringify(data || {}, undefined, 2)).then(() => {
+      LibToastProperty.show('result disalin')
+    })
   }
 
   return (
-    <View style={{ paddingVertical: 15, marginHorizontal: 10, borderBottomWidth: 1, borderBottomColor: '#e6e6e6' }}>
-      <Pressable onPress={() => {
-        LibNavigation.navigate('log/detail', {
-          data: [data]
-        })
-      }}>
-        <View style={{ flexDirection: 'row' }}>
-          <View style={{ marginRight: 10 }}>
-            <View style={{ marginRight: 5 }}>
-              <Text style={{ fontSize: 12, fontWeight: 'bold' }}>{props?.id}</Text>
+    <Pressable
+      onPress={() => LibNavigation.navigate('log/detail', { data: [data] })}
+      style={({ pressed }) => [
+        { flexDirection: 'row', gap: 10, paddingVertical: 14, paddingHorizontal: 15, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
+        pressed && { backgroundColor: '#F8FAFC' }
+      ]}>
+      <View style={{ width: 8, borderRadius: 4, backgroundColor: props?.color || '#CBD5E1' }} />
+
+      <View style={{ flex: 1 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ fontSize: 11, fontWeight: '700', color: '#64748B' }}>{props?.id}</Text>
+          </View>
+          {!!props.status_code &&
+            <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4, backgroundColor: props.ok == '0' ? '#FEE2E2' : '#DCFCE7' }}>
+              <Text style={{ fontSize: 11, fontWeight: '700', color: props.ok == '0' ? '#B91C1C' : '#15803D' }}>{props.status_code}</Text>
             </View>
-          </View>
-          <View style={{ flex: 1 }}>
-            {
-              Object.keys(get).length > 0 &&
-              <>
-                <Text style={{ fontSize: 12, marginBottom: 10, fontFamily: 'mono' }}>{'GET : '}</Text>
-                <View style={{ flex: 1 }}>
-                  {Object.keys(get).map(renderGet)}
-                </View>
-              </>
-            }
-            {
-              Object.keys(post).length > 0 &&
-              <>
-                <Text style={{ fontSize: 12, marginTop: 10, fontFamily: 'mono' }}>{'POST : '}</Text>
-                <View style={{ flex: 1 }}>
-                  {Object.keys(post).map(renderPost)}
-                </View>
-              </>
-            }
-          </View>
-          <View style={{ alignItems: 'center' }} >
-            <Text style={{ fontSize: 12, fontWeight: 'bold' }}>{props?.result_length}</Text>
-            <Pressable onPress={() => {
-              LibUtils.copyToClipboard(JSON.stringify(data || {}, undefined, 2)).then(() => { LibToastProperty.show('result disalin') })
-            }} style={{ flexDirection: 'row', marginTop: 10, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderRadius: 3, borderColor: '#e6e6e6', alignItems: 'center' }}>
-              <LibIcon name='content-copy' size={14} />
-              <Text style={{ marginLeft: 5, fontSize: 12 }}>{'COPY'}</Text>
-            </Pressable>
-          </View>
+          }
         </View>
-      </Pressable >
-    </View >
+
+        <PayloadSection title='GET' params={get} />
+        <PayloadSection title='POST' params={post} />
+      </View>
+
+      <View style={{ alignItems: 'flex-end', gap: 8 }}>
+        <View style={{ alignItems: 'center' }}>
+          <Text style={{ fontSize: 15, fontWeight: '700', color: '#0F172A' }}>{props?.result_length}</Text>
+          <Text style={{ fontSize: 10, color: '#94A3B8' }}>length</Text>
+        </View>
+        <Pressable
+          accessibilityLabel="Copy payload"
+          onPress={copyPayload}
+          hitSlop={8}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, borderWidth: 1, borderColor: '#E2E8F0', backgroundColor: '#F8FAFC' }}>
+          <LibIcon name='content-copy' size={13} color='#334155' />
+          <Text style={{ fontSize: 11, fontWeight: '600', color: '#334155' }}>COPY</Text>
+        </Pressable>
+      </View>
+    </Pressable>
   )
 }

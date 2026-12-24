@@ -3,15 +3,15 @@ import { FlashList } from '@shopify/flash-list';
 import { LibIcon } from 'esoftplay/cache/lib/icon/import';
 import { LibNavigation } from 'esoftplay/cache/lib/navigation/import';
 import { LibProgress } from 'esoftplay/cache/lib/progress/import';
-import { LibStatusbar } from 'esoftplay/cache/lib/statusbar/import';
 import { LibStyle } from 'esoftplay/cache/lib/style/import';
 import { LibToastProperty } from 'esoftplay/cache/lib/toast/import';
 import { LibUtils } from 'esoftplay/cache/lib/utils/import';
+import { LogHeader } from 'esoftplay/cache/log/header/import';
 import esp from 'esoftplay/esp';
 import useSafeState from 'esoftplay/state';
 import Storage from 'esoftplay/storage';
 import React, { useCallback } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 export interface LogDetailArgs {
   data: any
@@ -148,6 +148,7 @@ export default function m(props: LogDetailProps): any {
       'slug: ' + '#' + esp?.appjson()?.expo?.slug,
       'domain: ' + config?.url.replace(/^https?:\/\//, ''),
       'api: ' + api,
+      'sender: ' + esp.mod('user/class')?.state()?.get()?.email
     ]
 
     LibProgress.show('Sedang mengirim result API ke Telegram..')
@@ -160,24 +161,51 @@ export default function m(props: LogDetailProps): any {
     })
   }
 
+  function sendAsCURL() {
+    const config = esp.config()
+    const [api, item] = Object.entries<any>(data)[0]
+
+    // single-quote for the shell, escaping any quote inside the value
+    const quote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`
+    const text = (v: any) => typeof v === 'object' ? JSON.stringify(v) : String(v)
+    const entries = (obj: any) => Object.entries(obj || {}).filter(([, v]) => v !== undefined && v !== null)
+
+    let url = /^https?:\/\//.test(api) ? api : `${config?.url.replace(/\/+$/, '')}/${api.replace(/^\/+/, '')}`
+    const query = entries(item?.get).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(text(v))}`).join('&')
+    if (query) url += (url.includes('?') ? '&' : '?') + query
+
+    const parts = [`curl -i ${quote(url)}`]
+    entries(item?.http_header).forEach(([k, v]) => {
+      const value = text(v)
+      // "Name;" is how curl sends a header with an empty value
+      parts.push(`-H ${quote(value ? `${k}: ${value}` : `${k};`)}`)
+    })
+    // --data-urlencode makes curl send a form-encoded POST
+    entries(item?.post).forEach(([k, v]) => {
+      parts.push(`--data-urlencode ${quote(`${encodeURIComponent(k)}=${text(v)}`)}`)
+    })
+
+    const notes: string[] = [
+      '#debugger_curl',
+      'slug: ' + '#' + esp?.appjson()?.expo?.slug,
+      'domain: ' + config?.url.replace(/^https?:\/\//, ''),
+      'api: ' + api,
+      'sender: ' + esp.mod('user/class')?.state()?.get()?.email
+    ]
+
+    LibProgress.show('Sedang mengirim cURL ke Telegram..')
+    Storage.setItem('log_result_curl', parts.join(' \\\n  ')).then(() => {
+      Storage.sendTelegram('log_result_curl', notes.join('\n'), () => {
+        LibProgress.hide()
+      }, () => {
+        LibProgress.hide()
+      }, '-1001737180019', () => api)
+    })
+  }
+
   return (
     <View style={styles.screen}>
-      <LibStatusbar style='dark' />
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, paddingTop: 12 + LibStyle.STATUSBAR_HEIGHT, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' }} >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-          <TouchableOpacity
-            onPress={() => LibNavigation.back()}
-            style={{ width: 36, height: 36, borderRadius: 9999, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center' }} >
-            <LibIcon name='arrow-left' color='#0F172A' size={24} />
-          </TouchableOpacity>
-          <View style={{ flex: 1 }}>
-            <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: '700', color: '#0F172A' }}>
-              {"Result API"}
-            </Text>
-          </View>
-        </View>
-      </View>
-
+      <LogHeader title={"Result API"} />
       <View style={{ flex: 1 }}>
         <FlashList
           data={displayData}
@@ -191,10 +219,10 @@ export default function m(props: LogDetailProps): any {
       <View style={styles.footer}>
         <Pressable
           accessibilityRole="button"
-          onPress={() => copy(data, 'Result')}
+          onPress={sendAsCURL}
           style={({ pressed }) => [styles.button, styles.copyButton, pressed && styles.buttonPressed]}>
-          <LibIcon name='content-copy' size={18} color="#d4d4d4" />
-          <Text allowFontScaling={false} style={[styles.buttonText, { color: '#d4d4d4' }]}>Copy JSON</Text>
+          <LibIcon name='send' size={18} color="#d4d4d4" />
+          <Text allowFontScaling={false} style={[styles.buttonText, { color: '#d4d4d4' }]}>Send As CURL</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"

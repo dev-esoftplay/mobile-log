@@ -1,9 +1,9 @@
 // withHooks
-import { LibCrypt } from 'esoftplay/cache/lib/crypt/import';
-import { LogTokenProperty } from 'esoftplay/cache/log/token/import';
+// noPage
+import { LibDev_tokenProperty } from 'esoftplay/cache/lib/dev_token/import';
+import { LibToken } from 'esoftplay/cache/lib/token/import';
+import { LibUtils } from 'esoftplay/cache/lib/utils/import';
 import esp from 'esoftplay/esp';
-
-
 
 
 export interface LogFetcherArgs {
@@ -13,18 +13,34 @@ export interface LogFetcherProps {
 
 }
 
-export function secure(uri: string, post: any, apikey: string, log: (url: string, result: any) => void) {
-  uri = uri.replace(/\./g, '/')
+const isValidJSON = (text: string) =>
+  (text.startsWith("{") && text.endsWith("}")) || (text.startsWith("[") && text.endsWith("]"))
 
-  // delete post.api_key
-  // delete post.access_token
+const parseResponse = (text: string) => isValidJSON(text) ? JSON.parse(text) : text
+
+async function buildHeaders(url: string, isUpload?: boolean): Promise<Record<string, string>> {
+  const headers: Record<string, string> = { version: String(esp.config()?.publish_id ?? '') }
+  await LibToken.check()
+  headers['token-access'] = (LibToken.get()?.access || "")
+
+  if (esp.isDebug("")) {
+    headers['installation-id'] = await LibUtils.getInstallationID()
+    if (!url.startsWith("https://storage.googleapis.com/") && LibDev_tokenProperty?.state?.get())
+      headers['Authorization'] = `Basic ${LibDev_tokenProperty?.state?.get()}`
+  }
+  if (!isUpload) headers['Content-Type'] = "application/x-www-form-urlencoded;charset=UTF-8"
+  return headers
+}
+
+export async function secure(uri: string, post: any, apikey: string, log: (url: string, result: any) => void, token_uri: string = 'get_token') {
+  uri = uri.replace(/\./g, '/')
 
   Object.keys(post).forEach((key) => {
     const postkey = post[key]
     post[key] = (typeof postkey == 'string') && postkey.includes('\\') && (postkey.startsWith("{") || postkey.startsWith("[")) ? JSON.parse(postkey) : postkey
   })
   let _payload: any = {}
-  Object.keys(post).map((key) => {
+  Object.keys(post).forEach((key) => {
     _payload[decodeURIComponent(encodeURIComponent(key))] = decodeURIComponent(encodeURIComponent(post[key]))
   })
   let _post: any = { payload: JSON.stringify(_payload) }
@@ -32,90 +48,56 @@ export function secure(uri: string, post: any, apikey: string, log: (url: string
     post.api_key = apikey
     _post.api_key = apikey
   }
-  let ps = Object.keys(_post).map((key) => encodeURIComponent(key) + '=' + encodeURIComponent(_post[key])).join('&');
+  const ps = Object.keys(_post).map((key) => encodeURIComponent(key) + '=' + encodeURIComponent(_post[key])).join('&')
 
-  const userToken = LogTokenProperty.state().get()
-  let token = getTimeByTimeZone("Asia/Jakarta") + "|" + userToken
+  const tokenUrl = esp.config('url') + token_uri
+  const headers = await buildHeaders(tokenUrl)
 
-  var options = {
+  const res = await fetch(tokenUrl, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-      token: new LibCrypt().encode(token)
-    },
+    headers,
     cache: "no-store",
     Pragma: "no-cache",
-    ["Cache-Control"]: 'no-cache, no-store, must-revalidate',
-    ["Expires"]: 0,
+    ['Cache-Control']: 'no-cache, no-store, must-revalidate',
+    ['Expires']: 0,
     body: ps,
-  }
-
-  fetch(esp.config('url') + 'get_token', options).then(async (res) => {
-    let resText = await res.text()
-    const isValidJSON = (resText.startsWith("{") && resText.endsWith("}")) || (resText.startsWith("[") && resText.endsWith("]"))
-    const resJson = isValidJSON ? JSON.parse(resText) : resText
-    post.access_token = resJson?.result
-    curl(uri, post, log);
   })
+  const resJson = parseResponse(await res.text())
+  post.access_token = resJson?.result
+  curl(uri, post, log)
 }
 
-export function curl(uri: string, post: any, log: (uri: string, result: any) => void, is_upload?: boolean) {
+export async function curl(uri: string, post: any, log: (uri: string, result: any) => void, is_upload?: boolean) {
   uri = uri.replace(/\./g, '/')
+  const url = esp.config('url') + uri
+
   if (post) {
     if (is_upload) {
       let fd = new FormData();
-      Object.keys(post).map(function (key) {
-        if (key !== undefined) {
-          fd.append(key, post[key])
-        }
+      Object.keys(post).forEach((key) => {
+        if (post[key] !== undefined) fd.append(key, post[key])
       });
       post = fd
     } else {
-      let ps = Object.keys(post).map((key) => {
-        return encodeURIComponent(key) + '=' + encodeURIComponent(post[key]);
-      }).join('&');
-      post = ps
+      post = Object.keys(post).map((key) => encodeURIComponent(key) + '=' + encodeURIComponent(post[key])).join('&')
     }
   }
-  let headers: any = {}
-  if (!is_upload)
-    headers["Content-Type"] = "application/x-www-form-urlencoded;charset=UTF-8"
 
-  const userToken = LogTokenProperty.state().get()
-  let token = getTimeByTimeZone("Asia/Jakarta") + "|" + userToken
+  const headers = await buildHeaders(url, is_upload)
 
-  fetch(esp.config('url') + uri, {
+  fetch(url, {
     method: !post ? "GET" : "POST",
-    headers: {
-      ...headers,
-      token: new LibCrypt().encode(token)
-    },
-    // data: !post ? undefined : post,
+    headers,
     cache: "no-store",
     Pragma: "no-cache",
-    ["Cache-Control"]: 'no-cache, no-store, must-revalidate',
-    ["Expires"]: 0,
+    ['Cache-Control']: 'no-cache, no-store, must-revalidate',
+    ['Expires']: 0,
     mode: "cors",
     body: post,
     _post: post,
-  }).then((res) => res.text()).then((resText) => {
-    const isValidJSON = (resText.startsWith("{") && resText.endsWith("}")) || (resText.startsWith("[") && resText.endsWith("]"))
-    const resJson = isValidJSON ? JSON.parse(resText) : resText
-    log(esp.config('url') + uri, resJson)
+  } as any).then((res) => res.text()).then((resText) => {
+    log(url, parseResponse(resText))
   })
-}
-
-export function getTimeByTimeZone(timeZone: string): number {
-  let localTimezoneOffset = new Date().getTimezoneOffset()
-  let serverTimezoneOffset = -420 // -420 for Asia/Jakarta
-  let diff
-  if (localTimezoneOffset < serverTimezoneOffset) {
-    diff = localTimezoneOffset - serverTimezoneOffset
-  } else {
-    diff = (serverTimezoneOffset - localTimezoneOffset) * -1
-  }
-  let time = new Date().getTime() + (diff * 60 * 1000 * -1);
-  return time;
 }
 
 export default function m(props: LogFetcherProps): any {

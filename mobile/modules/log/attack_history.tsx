@@ -1,17 +1,14 @@
 // withHooks
-import { applyStyle } from 'esoftplay';
 import { LibDialog } from 'esoftplay/cache/lib/dialog/import';
 import { LibIcon } from 'esoftplay/cache/lib/icon/import';
 import { LibList } from 'esoftplay/cache/lib/list/import';
 import { LibNavigation } from 'esoftplay/cache/lib/navigation/import';
 import { LibObject } from 'esoftplay/cache/lib/object/import';
-import { LibStatusbar } from 'esoftplay/cache/lib/statusbar/import';
-import { LibStyle } from 'esoftplay/cache/lib/style/import';
-import { LibTextstyle } from 'esoftplay/cache/lib/textstyle/import';
 import useGlobalState, { useGlobalReturn } from 'esoftplay/global';
 
+import { LogHeader } from 'esoftplay/cache/log/header/import';
 import React from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 
 export interface LogAttack_listArgs {
@@ -32,34 +29,24 @@ export default function m(props: LogAttack_listProps): any {
 
   function renderItems(item: any, i: number) {
     return (
-      <View key={i} style={{ paddingVertical: 15, marginHorizontal: 10, borderBottomWidth: 1, borderBottomColor: '#e6e6e6' }}>
-        <Pressable
-          onPress={() => { LibNavigation.navigate('log/attack_list', { data: Object.values(state[item]) }) }}
-          style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Text style={{ flex: 1, fontSize: 16, fontFamily: 'mono' }}>{item}</Text>
-          <Pressable onPress={() => {
-            LibDialog.warningConfirm('Hapus?', "Hapus Log " + item + " ?", 'Hapus', () => {
-              setState((old: any) => LibObject.unset(old, item)())
-            }, 'Batal', () => { })
-          }} style={{ marginLeft: 5 }} >
-            <LibIcon.AntDesign name="delete" />
-          </Pressable>
+      <Pressable
+        onPress={() => LibNavigation.navigate('log/attack_list', { data: Object.values(state[item]) })}
+        style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+        <Text numberOfLines={2} style={styles.url}>{item}</Text>
+        <Pressable accessibilityLabel={`Delete log ${item}`} onPress={() => {
+          LibDialog.warningConfirm('Hapus?', "Hapus Log " + item + " ?", 'Hapus', () => {
+            setState((old: any) => LibObject.unset(old, item)())
+          }, 'Batal', () => { })
+        }} style={styles.remove}>
+          <LibIcon name="delete" size={20} color='#8c8c8c' />
         </Pressable>
-      </View>
+      </Pressable >
     )
   }
 
   return (
     <View style={{ flex: 1 }}>
-      <LibStatusbar style='dark' />
-      <View style={applyStyle({ paddingTop: LibStyle.STATUSBAR_HEIGHT, borderBottomWidth: 0.5, borderBottomColor: "#ddd", flexDirection: "row", alignItems: "center" })} >
-        <Pressable onPress={() => LibNavigation.back()} style={applyStyle({ alignItems: "center", justifyContent: "center", height: 50, width: 50 })} >
-          <LibIcon name={"arrow-left"} />
-        </Pressable>
-        <View style={{ flex: 1, marginLeft: 10 }} >
-          <LibTextstyle text={'Riwayat Attack'} textStyle={"headline"} style={applyStyle({ textAlign: "left" })} />
-        </View>
-      </View>
+      <LogHeader title={"Riwayat SQL Injection"} />
       <LibList
         extraData={state}
         data={Object.keys(state)}
@@ -69,3 +56,12 @@ export default function m(props: LogAttack_listProps): any {
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  row: { height: 60, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 4, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#e6e6e6' },
+  pressed: { backgroundColor: 'white' },
+  url: { flex: 1, marginRight: 10, color: '#000000', fontSize: 14, lineHeight: 20, fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace' },
+  badge: { minWidth: 28, height: 22, paddingHorizontal: 8, borderRadius: 11, backgroundColor: 'orange', alignItems: 'center', justifyContent: 'center' },
+  badgeText: { fontSize: 11, fontWeight: '700', color: '#ffd700' },
+  remove: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }
+})

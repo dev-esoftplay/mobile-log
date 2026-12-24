@@ -1,13 +1,9 @@
 // withHooks
 
-import { LibCurl } from 'esoftplay/cache/lib/curl/import';
 import { LibDialog } from 'esoftplay/cache/lib/dialog/import';
-import { LibIcon } from 'esoftplay/cache/lib/icon/import';
 import { LibList } from 'esoftplay/cache/lib/list/import';
 import { LibNavigation } from 'esoftplay/cache/lib/navigation/import';
-import { LibProgress } from 'esoftplay/cache/lib/progress/import';
-import { LibStatusbar } from 'esoftplay/cache/lib/statusbar/import';
-import { LibStyle } from 'esoftplay/cache/lib/style/import';
+import { LogHeader } from 'esoftplay/cache/log/header/import';
 import esp from 'esoftplay/esp';
 import useSafeState from 'esoftplay/state';
 import { Text, TouchableOpacity, View } from 'react-native';
@@ -18,62 +14,43 @@ export interface LogList_detailArgs {
 export interface LogList_detailProps {
 }
 
+const LONG_VALUE = 24
+const mono = { fontSize: 12, lineHeight: 18, fontFamily: 'monospace' } as const
+
+const ParamRow = ({ name, value }: { name: string, value: any }) => {
+  const text = JSON.stringify(value) ?? 'undefined'
+  const isLong = text.length > LONG_VALUE || name.length > LONG_VALUE
+  return (
+    <View style={{ flexDirection: isLong ? 'column' : 'row', alignItems: isLong ? 'stretch' : 'flex-start', gap: isLong ? 2 : 8 }}>
+      <Text style={[mono, { color: '#64748B' }]}>{name}</Text>
+      <Text selectable style={[mono, { fontWeight: '600', color: '#0F172A' }, isLong ? { backgroundColor: '#EEF2F7', borderRadius: 4, paddingHorizontal: 8, paddingVertical: 4 } : { flex: 1, textAlign: 'right' }]}>
+        {text}
+      </Text>
+    </View>
+  )
+}
+
+const ParamSection = ({ title, params }: { title: string, params?: Record<string, any> }) => {
+  const entries = Object.entries(params ?? {})
+  return (
+    <View style={{ flexDirection: 'row', gap: 12 }}>
+      <Text style={{ width: 36, fontSize: 12, lineHeight: 18, fontWeight: '600', color: '#64748B' }}>{title}</Text>
+      <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+        {entries.length > 0 ?
+          entries.map(([name, value]) => <ParamRow key={name} name={name} value={value} />)
+          :
+          <Text style={[mono, { color: '#64748B' }]}>{'{}'}</Text>
+        }
+      </View>
+    </View>
+  )
+}
+
 export default function m(props: LogList_detailProps): any {
   const { data, url, index } = LibNavigation.getArgsAll<any>(props)
   const logs = data[url]
   const endpointName = Object.keys(logs[0] ?? {})[0] ?? 'endpoint';
   const [collapsedHeaderMap, setCollapsedHeaderMap] = useSafeState<Record<number, boolean>>({});
-
-  function sendMsg(isUri: boolean, item: any, item2: any) {
-    let repaired = item.split('/')
-    let getIDrepaired: any = {}
-    if (repaired.length > 1) {
-      const lastIdx = repaired.length - 1
-      if (!isNaN(Number(repaired[lastIdx]))) {
-        getIDrepaired['id'] = [repaired[lastIdx]];
-        item = repaired.slice(0, lastIdx).join('/')
-      }
-    }
-
-    let msg = [
-      'slug: ' + '#' + esp?.appjson()?.expo?.slug,
-      'domain: ' + esp.config()?.url.replace(/^https?:\/\//, ''),
-    ]
-    if (isUri) {
-      msg.push(
-        'uri: ' + item.replace(`/`, `.`),
-        '\n',
-        `bun import.js 'uri:::` + item.replace(`/`, `.`) + `~~~const IS_SECURE_POST = ` + JSON.stringify(Object.values<any>(item2)?.[0]?.secure) + `|||const EXTRACT = []|||const EXTRACT_CHECK = []|||const GET = ` + JSON.stringify(Object.assign(getIDrepaired, Object.values<any>(item2)?.[0]?.get), undefined, 2) + `|||const POST = ` + JSON.stringify(Object.values<any>(item2)?.[0]?.post, undefined, 2) + `|||module.exports = { POST, GET, IS_SECURE_POST, EXTRACT, EXTRACT_CHECK };'`
-      )
-    } else {
-      const get = Object.assign(getIDrepaired, item2?.[item]?.get || {})
-      const post = item2?.[item]?.post || {}
-
-      let params: any = {}
-      if (Object.keys(get).length > 0) {
-        params["GET"] = get
-      }
-      if (Object.keys(post).length > 0) {
-        params["POST"] = post
-      }
-      const _params = Object.keys(params).length > 0 ? ", " + JSON.stringify(params, undefined, 2) : ""
-
-      msg.push(
-        'feature: ' + item.replace(`/`, `.`),
-        '\n',
-        `bun import.js 'feature:::` + item.replace(`/`, `.`) + `~~~module.exports = [["` + item.replace('/', '.') + `"` + _params + `]]'`,
-        'bun index.js ' + item.replace(`/`, `.`)
-      )
-    }
-
-    let post = {
-      text: msg.join('\n'),
-      chat_id: '-610603314',
-      disable_web_page_preview: true
-    }
-    LibProgress.show()
-    new LibCurl().custom(`https://api.telegram.org/bot${esp.getRecoveryBot()}/sendMessage`, post, (res) => { console.log(res); LibProgress.hide() })
-  }
 
   const buildQuery = (getObj?: Record<string, any>) => {
     if (!getObj || Object.keys(getObj).length === 0) return '';
@@ -104,37 +81,31 @@ export default function m(props: LogList_detailProps): any {
     const key = Object.keys(entryObj)[0];
     const item = entryObj[key];
     const isError = item.response.ok === 0 || item.response.status_code >= 400;
-    const getEntries = Object.entries(item.get ?? {});
-    const postHasKeys = Object.keys(item.post ?? {}).length > 0;
     const isHeaderCollapsed = Boolean(collapsedHeaderMap[idx])
     const headerCount = Object.keys(item.http_header ?? {}).length;
 
     return (
       <View key={`${key}-${idx}`} style={{ backgroundColor: '#FFFFFF', borderRadius: 12, borderWidth: 1, borderColor: '#E2E8F0', overflow: 'hidden', marginHorizontal: 15, marginTop: 10, marginBottom: 10 }} >
         {/* Card Header */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' }} >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text style={{ fontSize: 14, fontWeight: '700', color: '#0F172A' }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' }} >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
+            <Text style={{ flexShrink: 1, fontSize: 14, fontWeight: '700', color: '#0F172A' }}>
               /{item.module}
             </Text>
-            {!item.secure && (
-              <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4, backgroundColor: '#FEE2E2' }} >
-                <Text style={{ fontSize: 12, fontWeight: '700', color: '#B91C1C' }}>
-                  INSECURE
-                </Text>
+            {item?.secure && (
+              <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4, backgroundColor: '#DCFCE7' }} >
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#15803D' }}>SECURE</Text>
               </View>
             )}
           </View>
-          <Text style={{ fontSize: 12, fontFamily: 'monospace', color: '#64748B' }}>
-            {item.time}
-          </Text>
+          <Text style={{ fontSize: 12, fontFamily: 'monospace', color: '#64748B' }}>{item.time}</Text>
         </View>
 
         {/* Card Body */}
         <View style={{ padding: 16, gap: 12 }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {
-              item?.response?.status_code &&
+              !!item?.response?.status_code &&
               <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, backgroundColor: isError ? '#FEE2E2' : '#DCFCE7' }} >
                 <Text style={{ fontSize: 12, fontWeight: '600', color: isError ? '#B91C1C' : '#15803D' }} >
                   {item.response.status_code}
@@ -155,31 +126,9 @@ export default function m(props: LogList_detailProps): any {
 
           {/* GET / POST Box */}
           <View style={{ backgroundColor: '#F8FAFC', borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0', padding: 12, gap: 8 }} >
-            <View style={{ flexDirection: 'row', gap: 16 }}>
-              <Text style={{ fontSize: 12, fontWeight: '600', color: '#64748B', width: 40 }}>
-                GET
-              </Text>
-              <View style={{ flex: 1, gap: 4 }}>
-                {getEntries.map(([paramKey, paramVal]) => (
-                  <View key={paramKey} style={{ flexDirection: 'row', justifyContent: 'space-between' }} >
-                    <Text style={{ fontSize: 12, fontFamily: 'monospace', color: '#64748B' }}>
-                      {paramKey}
-                    </Text>
-                    <Text style={{ fontSize: 12, fontWeight: '600', fontFamily: 'monospace', color: '#0F172A' }} >
-                      {JSON.stringify(paramVal)}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            </View>
-            <View style={{ borderTopWidth: 1, borderTopColor: '#E2E8F0', paddingTop: 8, flexDirection: 'row', gap: 16 }} >
-              <Text style={{ fontSize: 12, fontWeight: '600', color: '#64748B', width: 40 }}>
-                POST
-              </Text>
-              <Text style={{ fontSize: 12, fontFamily: 'monospace', color: '#64748B' }}>
-                {postHasKeys ? JSON.stringify(item.post, null, 2) : '{}'}
-              </Text>
-            </View>
+            <ParamSection title='GET' params={item.get} />
+            <View style={{ height: 1, backgroundColor: '#E2E8F0' }} />
+            <ParamSection title='POST' params={item.post} />
           </View>
 
           {/* HTTP HEADER */}
@@ -190,21 +139,16 @@ export default function m(props: LogList_detailProps): any {
                 setCollapsedHeaderMap((prev) => ({ ...prev, [idx]: !prev[idx] }));
               }}
               style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 2 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={{ fontSize: 12, fontWeight: '700', color: '#64748B' }}>
-                  {'HTTP HEADER'}
-                </Text>
-                <Text style={{ fontSize: 12, fontWeight: '500', color: '#64748B' }}>
-                  ({headerCount})
-                </Text>
-              </View>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: '#64748B' }}>
+                HTTP HEADER ({headerCount})
+              </Text>
               <Text style={{ fontSize: 12, fontWeight: '500', color: '#64748B' }}>
                 {isHeaderCollapsed ? 'Hide ▾' : 'Show ▸'}
               </Text>
             </TouchableOpacity>
-            {(isHeaderCollapsed) && (
-              <View style={{ backgroundColor: '#0F172A', borderRadius: 8, padding: 14 }}>
-                <Text style={{ fontSize: 12, fontFamily: 'monospace', color: '#E2E8F0', lineHeight: 18 }} >
+            {isHeaderCollapsed && (
+              <View style={{ backgroundColor: '#F1F5F9', borderRadius: 8, padding: 14 }}>
+                <Text selectable style={[mono, { color: '#0F172A' }]}>
                   {JSON.stringify(item.http_header, null, 2)}
                 </Text>
               </View>
@@ -212,21 +156,12 @@ export default function m(props: LogList_detailProps): any {
           </View>
         </View>
 
-        {/* Bottom 4-Action Bar */}
+        {/* Bottom Action Bar */}
         <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#E2E8F0' }} >
           <TouchableOpacity
             onPress={() => doCopyURL(item, key)}
             style={{ flex: 1, paddingVertical: 12, alignItems: 'center', borderRightWidth: 1, borderRightColor: '#E2E8F0' }} >
-            <Text style={{ fontSize: 12, fontWeight: '700', color: '#0F172A' }}>
-              COPY URL
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => sendMsg(false, url, logs[idx])}
-            style={{ flex: 1, paddingVertical: 12, alignItems: 'center', borderRightWidth: 1, borderRightColor: '#E2E8F0' }} >
-            <Text style={{ fontSize: 12, fontWeight: '700', color: '#0F172A' }}>
-              FEATURE
-            </Text>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#0F172A' }}>COPY URL</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => {
@@ -239,16 +174,12 @@ export default function m(props: LogList_detailProps): any {
               }
             }}
             style={{ flex: 1, paddingVertical: 12, alignItems: 'center', borderRightWidth: 1, borderRightColor: '#E2E8F0' }} >
-            <Text style={{ fontSize: 12, fontWeight: '700', color: '#B91C1C' }}>
-              INTRUDE
-            </Text>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#B91C1C' }}>INTRUDE</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => LibNavigation.navigate('log/detail', { data: logs[idx] })}
             style={{ flex: 1, paddingVertical: 12, alignItems: 'center', backgroundColor: '#1D4ED8' }} >
-            <Text style={{ fontSize: 12, fontWeight: '700', color: '#FFFFFF' }}>
-              RESULT
-            </Text>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#FFFFFF' }}>RESULT</Text>
           </TouchableOpacity>
         </View>
       </View >
@@ -257,25 +188,7 @@ export default function m(props: LogList_detailProps): any {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
-      {/* Top Header */}
-      <LibStatusbar style='dark' />
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, paddingTop: 12 + LibStyle.STATUSBAR_HEIGHT, backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' }} >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-          <TouchableOpacity
-            onPress={() => LibNavigation.back()}
-            style={{ width: 36, height: 36, borderRadius: 9999, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center' }} >
-            <LibIcon name='arrow-left' color='#0F172A' size={24} />
-          </TouchableOpacity>
-          <View style={{ flex: 1 }}>
-            <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: '700', color: '#0F172A' }}>
-              {endpointName}
-            </Text>
-            <Text style={{ fontSize: 12, color: '#64748B' }}>
-              {logs.length} {logs.length === 1 ? 'request' : 'requests'} logged
-            </Text>
-          </View>
-        </View>
-      </View>
+      <LogHeader title={endpointName} subtitle={`${logs.length} ${logs.length === 1 ? 'request' : 'requests'} logged`} />
       <LibList
         data={logs}
         extraData={collapsedHeaderMap}

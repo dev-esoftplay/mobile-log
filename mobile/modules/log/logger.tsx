@@ -104,14 +104,12 @@ export function doLogger(data: any, callback: (result: any, url?: string) => voi
       return uri.replace(/\*\*[0-9]+/, '')
     }
 
-    const userToken = LogTokenProperty.state().get()
-    let token = LogFetcherProperty.getTimeByTimeZone("Asia/Jakarta") + "|" + userToken
-    let artoken = token.split('|')
+    const userToken = LogTokenProperty.state().get() || ""
 
     if (currentRoute.IS_SECURE_POST) {
-      // esp.log(fixUris(currentRouteKey) + objectToUrlParam(GET), POST, artoken[1]);
-      secure(fixUris(currentRouteKey) + objectToUrlParam(GET), POST, artoken[1]).then((r) => {
-        allroutes[index][currentRouteKey]['USER_ID'] = artoken[1]
+      // esp.log(fixUris(currentRouteKey) + objectToUrlParam(GET), POST, userToken);
+      secure(fixUris(currentRouteKey) + objectToUrlParam(GET), POST, userToken).then((r) => {
+        allroutes[index][currentRouteKey]['USER_ID'] = userToken
         allroutes[index][currentRouteKey]['RESPONSE'] = r
         addResume('\t\t\t' + currentRouteKey + ' :  ' + r)
 
@@ -183,7 +181,7 @@ export function doLogger(data: any, callback: (result: any, url?: string) => voi
       }
     } else {
       curl(fixUris(currentRouteKey) + objectToUrlParam(GET), POST).then((r) => {
-        allroutes[index][currentRouteKey]['USER_ID'] = artoken[1]
+        allroutes[index][currentRouteKey]['USER_ID'] = userToken
         allroutes[index][currentRouteKey]['RESPONSE'] = r
         addResume('\t\t\t' + currentRouteKey + ' :  ' + r)
 

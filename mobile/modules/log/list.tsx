@@ -121,7 +121,6 @@ export default function m(props: LogListProps): any {
         <View style={styles.actions}>
           {!!user?.id && <Action icon="account-outline" label="Token" onPress={() => LibDialog.confirm("Konfirmasi ?", "Kirim User Token?", "KIRIM", () => sendToken(), "BATAL", () => { })} />}
           {!!user?.id && <Action icon="cellphone-information" label="Install ID" onPress={() => LibDialog.confirm("Konfirmasi ?", "Kirim Installation ID?", "KIRIM", () => sendInstallationId(), "BATAL", () => { })} />}
-          <Action icon="bug-outline" label="Features" onPress={() => open('log/feature')} />
           <Action icon="format-list-bulleted" label="History" onPress={() => open('log/attack_history')} />
           <Action icon="delete" label="Clear all" color="#f07070" onPress={clearAll} />
         </View>
